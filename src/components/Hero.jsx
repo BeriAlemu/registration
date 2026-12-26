@@ -5,13 +5,14 @@ import HangingOrnaments from './HangingOrnaments';
  * text and ornaments are placed in the artwork's own units (--k in styles.css), so they stay
  * inside the gate at every screen size.
  */
+// Keep srcSet and sizes the same as the preload links in index.html.
 export default function Hero({ onPickTeam }) {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero__stage">
         <picture>
-          <source media="(max-aspect-ratio: 4/5)" srcSet="/assets/hero-tall.webp" width="1000" height="1900" />
-          <img className="hero__art" src="/assets/hero-wide.webp" alt="" width="2000" height="1250" fetchPriority="high" />
+          <source media="(max-aspect-ratio: 4/5)" srcSet="/assets/hero-tall-small.webp 700w, /assets/hero-tall.webp 1000w" sizes="max(100vw, 53vh)" width="1000" height="1900" />
+          <img className="hero__art" src="/assets/hero-wide.webp" srcSet="/assets/hero-wide-small.webp 1400w, /assets/hero-wide.webp 2000w" sizes="max(100vw, 160vh)" alt="" width="2000" height="1250" fetchPriority="high" />
         </picture>
         <HangingOrnaments onPickTeam={onPickTeam} />
         <div className="hero__content">

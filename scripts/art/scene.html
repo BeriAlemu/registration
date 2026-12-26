@@ -192,10 +192,8 @@ function scene(S) {
   put(mountain(W, H, { ...rock, domes: [[W - (wide ? 20 : -20), rk[0] - 25, rk[1], rk[2]]], seed: 97 }));
   const F = wide ? [[40, 850, 215], [170, 985, 180], [285, 1130, 165], [1965, 830, 220], [1838, 965, 185], [1722, 1110, 165]] : [[20, 1440, 190], [120, 1620, 170], [985, 1420, 190], [885, 1600, 170]];
   for (const [x, y, h] of F) fir(g, x, y + 20, h, '#1d3b31', '#2d5342');
-  // printed-paper grain and weave over everything
-  const im = g.getImageData(0, 0, W, H), d = im.data;
-  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) { const k = (hash(x, y) - .5) * 13 + ((x % 3 === 0) + (y % 3 === 0) - .66) * -4.5; d[i] += k; d[i + 1] += k; d[i + 2] += k; }
-  g.putImageData(im, 0, 0); return cv;
+  // the paper weave is added in CSS (.hero__stage::before): fine grain here would double the file size
+  return cv;
 }
 
 async function merry() {
@@ -217,7 +215,14 @@ async function merry() {
 }
 (async () => { try {
   const cv = art === 'merry' ? await merry() : scene(SCENES[art]);
-  const b = await cv.convertToBlob({ type: 'image/webp', quality: art === 'merry' ? .86 : .74 });
-  await fetch('/done?art=' + art, { method: 'POST', body: b });
+  // [file, width, quality]; the tiny one is the blurred stand-in shown while the picture loads
+  const out = { wide: [['hero-wide.webp', 2000, .62], ['hero-wide-small.webp', 1400, .62], ['hero-wide-tiny.webp', 40, .5]],
+    tall: [['hero-tall.webp', 1000, .62], ['hero-tall-small.webp', 700, .62], ['hero-tall-tiny.webp', 24, .5]],
+    merry: [['merry-christmas.webp', 1600, .86]] }[art];
+  for (const [file, w, quality] of out) {
+    const c = new OffscreenCanvas(w, Math.round(cv.height * w / cv.width)), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, c.width, c.height);
+    await fetch('/file?name=' + file, { method: 'POST', body: await c.convertToBlob({ type: 'image/webp', quality }) });
+  }
+  await fetch('/done?art=' + art, { method: 'POST' });
 } catch (e) { await fetch('/error?art=' + art, { method: 'POST', body: String(e.stack || e) }); } })();
 </script>

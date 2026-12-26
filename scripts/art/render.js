@@ -8,8 +8,8 @@ const path = require('path');
 
 const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const assets = path.join(__dirname, '..', '..', 'public', 'assets');
-const FILES = { wide: 'hero-wide.webp', tall: 'hero-tall.webp', merry: 'merry-christmas.webp' };
-const todo = process.argv[2] ? [process.argv[2]] : Object.keys(FILES);
+const inlined = path.join(__dirname, '..', '..', 'src', 'assets'); // the tiny stand-ins, built into the CSS
+const todo = process.argv[2] ? [process.argv[2]] : ['wide', 'tall', 'merry'];
 const running = {};
 
 const server = http.createServer((req, res) => {
@@ -24,10 +24,12 @@ const server = http.createServer((req, res) => {
   req.on('end', () => {
     res.end();
     const data = Buffer.concat(chunks);
-    if (url.pathname === '/done' && FILES[art]) {
-      fs.writeFileSync(path.join(assets, FILES[art]), data);
-      console.log(`${FILES[art]}  ${Math.round(data.length / 1024)} KB`);
-    } else {
+    if (url.pathname === '/file') {
+      const name = path.basename(url.searchParams.get('name'));
+      fs.writeFileSync(path.join(name.includes('-tiny') ? inlined : assets, name), data);
+      return console.log(`${name}  ${(data.length / 1024).toFixed(1)} KB`);
+    }
+    if (url.pathname !== '/done') {
       console.error(`${art}: ${data}`);
       process.exitCode = 1;
     }
