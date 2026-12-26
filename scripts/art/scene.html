@@ -1,0 +1,223 @@
+<!doctype html><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=block" rel="stylesheet">
+<script>
+/* Draws the hero artwork and the snow-capped lettering. Run through scripts/art/render.js.
+   ?art=wide | tall | merry. The hero CSS positions its text and ornaments in these same units. */
+const art = new URLSearchParams(location.search).get('art');
+const SCENES = {
+  wide: { W: 2000, H: 1250, cx: 1000, cy: 750, R: 600, hor: 940 },
+  tall: { W: 1000, H: 1900, cx: 500, cy: 610, R: 400, hor: 1330, door: true },
+};
+// ---------- noise ----------
+const hash = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
+const sm = (t) => t * t * (3 - 2 * t);
+function noise(x, y) { const X = Math.floor(x), Y = Math.floor(y), u = sm(x - X), v = sm(y - Y);
+  const a = hash(X, Y), b = hash(X + 1, Y), c = hash(X, Y + 1), d = hash(X + 1, Y + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+const fbm = (x, y, o = 4) => { let s = 0, a = .5, t = 0; for (let i = 0; i < o; i++) { s += a * noise(x, y); t += a; a *= .5; x = x * 2.03 + 17.1; y = y * 2.03 + 9.7; } return s / t; };
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const step = (a, b, v) => sm(clamp((v - a) / (b - a)));
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+
+// per-pixel layer: fn returns [rgb, alpha, height]; the height is lit from the upper left
+function layer(W, H, fn, relief = 60) {
+  const c = new OffscreenCanvas(W, H), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, hs = new Float32Array(W * H);
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+    const p = fn(x, y); if (!p) continue;
+    d[i * 4] = p[0][0]; d[i * 4 + 1] = p[0][1]; d[i * 4 + 2] = p[0][2]; d[i * 4 + 3] = p[1] * 255; hs[i] = p[2];
+  }
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x; if (!d[i * 4 + 3]) continue;
+    const s = clamp((hs[i + W + 1] - hs[i - W - 1]) * relief, -38, 34);
+    for (let k = 0; k < 3; k++) d[i * 4 + k] = d[i * 4 + k] + s;
+  }
+  g.putImageData(im, 0, 0); return c;
+}
+const SNOW = [250, 248, 243], SNOWSH = [196, 212, 214];
+
+// a karst mountain: domes joined together, wrapped in strata lines that follow the silhouette
+function mountain(W, H, o) {
+  const tops = new Float32Array(W);
+  for (let x = 0; x < W; x++) { let y = 1e9;
+    for (const [px, py, w, h] of o.domes) { const u = Math.abs(x - px) / w; y = Math.min(y, py + h * Math.pow(u, o.pow || 1.7)); }
+    tops[x] = y + (fbm(x * .013 + o.seed, o.seed) - .5) * (o.rough || 40) + (noise(x * .07, o.seed) - .5) * (o.rough || 40) * .22; }
+  const hi = hex(o.hi), lo = hex(o.lo), ln = hex(o.line), sp = o.gap;
+  return layer(W, H, (x, y) => {
+    if (o.clip && !o.clip(x, y)) return;
+    const L = y - tops[x]; if (L < 0 || y > o.base) return;
+    const n = fbm(x * .008 + o.seed, y * .005 + o.seed, 3);
+    const ph = L / sp + n * (o.warp || 5) + noise(x * .05, y * .012) * .7;
+    const f = ph - Math.floor(ph), id = Math.floor(ph);
+    const ridge = f < .75 ? f / .75 : (1 - f) / .25;
+    let c = mix(hi, lo, clamp(L / o.depth + (n - .5) * .5));
+    c = mix(c, ln, (f > .66 ? 1 : f * .45) * (o.lineA ?? .7) * (.5 + .5 * noise(x * .02, id * 3)));
+    let h = ridge * .3;
+    // snow: a thick cap, then broken lines lying on the ledges
+    const cap = o.snow * (.35 + 1.1 * fbm(x * .02 + 5, o.seed, 2)) ;
+    if (L < cap) { c = mix(SNOW, SNOWSH, clamp(L / cap - .55) * 1.3); h = .5 + .5 * Math.sin(Math.min(1, L / cap) * Math.PI) + n * .5; }
+    else if (f < .34 && noise(x * .018 + 40, id * 1.7) > (o.ledge ?? .55) + L / (o.depth * 3)) { c = mix(c, SNOW, .92); h += .25; }
+    c = mix(c, [c[0] * .9, c[1] * .9, c[2] * .9], noise(x * .6, y * .6) * .5);
+    const a = clamp(L / 1.5) * (o.fade ? 1 - step(o.base - o.fade, o.base, y) : 1) * (o.alpha || 1);
+    return [c, a, h];
+  }, o.relief || 60);
+}
+
+function gate(S) {
+  const { cx, cy, R, door } = S; // door: straight sides below the arch
+  const sand = hex('#c98a5e'), sand2 = hex('#a9897e'), red = hex('#a92a1c'), deep = hex('#7f1712'), trim = hex('#8b7274');
+  const bricks = ['#c4553a', '#d0744c', '#b8412c', '#8f7a86', '#c96343', '#b5503a'].map(hex);
+  return layer(S.W, S.H, (x, y) => {
+    const dx = x - cx, dy = y - cy, low = door && dy > 0, r = (low ? Math.abs(dx) : Math.hypot(dx, dy)) / R; if (r < 1) return;
+    const an = low ? Math.sign(dx) * (Math.PI / 2 + dy / R / 1.3) : Math.atan2(dx, -dy), g = noise(x * .45, y * .45), a = clamp((r - 1) * R / 1.5);
+    const edge = (e) => Math.exp(-Math.pow((r - e) * R / 2.2, 2));
+    let c, h = g * .25;
+    if (r < 1.028) c = mix(trim, [92, 70, 74], step(1.0, 1.028, r));
+    else if (r < 1.15) { const s = fbm(an * 26, r * 60, 3); c = mix(sand, sand2, step(.42, .62, s)); if (g > .72) c = mix(c, [226, 150, 92], .7); h = g * .5 + s * .6; }
+    else if (r < 1.165) { c = trim; h = 1; }
+    else if (r < 1.2) { c = mix(red, deep, g * .5); }
+    else if (r < 1.46) {
+      const row = r < 1.33 ? 0 : 1, N = row ? 15 : 18, q = an * N / Math.PI + row * .5, id = Math.floor(q), fr = q - id;
+      const seam = Math.min(fr, 1 - fr) * R * Math.PI / N;
+      const w = fbm(x * .012 + id * 7, y * .012 + row * 3, 3), sw = Math.sin((w * 13 + r * 26) * 2.6);
+      c = mix(bricks[Math.floor(hash(id + 50, row + 3) * 6)], deep, .12 + g * .22);
+      c = mix(c, sw > 0 ? [230, 150, 108] : [104, 30, 26], Math.abs(sw) * .38);
+      h = sw * .55 + g * .3;
+      if (seam < 2.5 || Math.abs(r - 1.33) * R < 2.5) { c = mix(deep, [60, 16, 14], .5); h = -.6; }
+    } else if (r < 1.49) { c = trim; h = 1; }
+    else { const w = fbm(x * .01, y * .01, 3), s = Math.sin(w * 60); c = mix(red, deep, .35 + .35 * s * s + g * .2); h = s * .4 + g * .3; }
+    for (const e of [1.028, 1.15, 1.2, 1.46]) c = mix(c, [58, 20, 20], edge(e) * .75);
+    c = mix(c, [70, 26, 26], (1 - step(1, 1.06, r)) * .35);
+    return [c, a, h];
+  }, 34);
+}
+
+const poly = (g, pts, fill) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); };
+function fir(g, x, y, h, dark, light, lights) {
+  const w = h * .36; g.fillStyle = '#4a3026'; g.fillRect(x - h * .022, y - h * .1, h * .044, h * .1);
+  const tiers = Math.max(5, Math.round(h / 17));
+  for (let t = tiers - 1; t >= 0; t--) {
+    const ty = y - h + (h * .93) * ((t + 1) / tiers), hw = w * Math.pow((t + 1) / tiers, .85), th = h * .93 / tiers * 1.9;
+    g.beginPath(); g.moveTo(x, ty - th); const n = 5;
+    g.quadraticCurveTo(x + hw * .35, ty - th * .35, x + hw, ty);
+    for (let i = 1; i <= n * 2; i++) g.lineTo(x + hw - hw * 2 * i / (n * 2), ty + (i % 2 ? h * .018 : -h * .004));
+    g.quadraticCurveTo(x - hw * .35, ty - th * .35, x, ty - th); g.fillStyle = t % 2 ? dark : light; g.fill();
+    // snow lying on each bough
+    g.strokeStyle = '#faf7f0'; g.lineWidth = Math.max(1.4, h * .017); g.lineCap = 'round';
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x + s * hw * .3, ty - th * .34); g.quadraticCurveTo(x + s * hw * .55, ty - th * .2, x + s * hw * .93, ty - h * .006); g.stroke(); }
+  }
+  if (lights) { const cs = ['#ffd479', '#e4482f', '#fff1c4', '#f29a45'];
+    for (let i = 0; i < h / 5; i++) { const t = .15 + rnd() * .8, s = (rnd() * 2 - 1) * w * t * .8; g.fillStyle = cs[i % 4]; g.shadowColor = cs[i % 4]; g.shadowBlur = 7; g.beginPath(); g.arc(x + s, y - h + h * .93 * t, Math.max(1.6, h * .013), 0, 7); g.fill(); }
+    g.shadowBlur = 0; star(g, x, y - h - h * .02, h * .07); }
+}
+function star(g, x, y, r) { g.save(); g.shadowColor = '#ffce6b'; g.shadowBlur = r * 1.6; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .42 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fillStyle = '#f7c765'; g.fill(); g.restore(); }
+function chapel(g, x, y, s) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  const wall = '#e9d9c1', shade = '#c9ae90', roof = '#a92a1c', dk = '#3b2624';
+  // nave
+  g.fillStyle = wall; g.fillRect(-46, -46, 92, 46); g.fillStyle = shade; g.fillRect(20, -46, 26, 46);
+  poly(g, [[-56, -42], [-34, -76], [34, -76], [56, -42]], roof);
+  poly(g, [[-55, -45], [-34, -79], [34, -79], [55, -45], [44, -52], [34, -47], [22, -56], [8, -51], [-8, -57], [-22, -50], [-36, -55], [-46, -47]], '#faf7f0');
+  // tower
+  g.fillStyle = wall; g.fillRect(-17, -98, 34, 98); g.fillStyle = shade; g.fillRect(7, -98, 10, 98);
+  poly(g, [[-23, -96], [0, -142], [23, -96]], roof); poly(g, [[-20, -101], [0, -144], [20, -101], [11, -108], [4, -102], [-5, -110], [-12, -103]], '#faf7f0');
+  g.fillStyle = dk; g.fillRect(-1.4, -164, 2.8, 24); g.fillRect(-7, -157, 14, 2.8);
+  const win = (a, b, w, h) => { g.save(); g.shadowColor = '#ffb84d'; g.shadowBlur = 9; g.fillStyle = '#ffc869'; g.beginPath(); g.arc(a, b, w, Math.PI, 0); g.lineTo(a + w, b + h); g.lineTo(a - w, b + h); g.fill(); g.restore(); };
+  win(0, -78, 5, 11); win(0, -22, 8, 22); win(-32, -26, 4.5, 12); win(32, -26, 4.5, 12);
+  g.strokeStyle = '#2f5138'; g.lineWidth = 3; g.beginPath(); g.arc(0, -46, 6, 0, 7); g.stroke(); g.fillStyle = '#c8321f'; g.beginPath(); g.arc(0, -39.5, 2.4, 0, 7); g.fill();
+  g.restore();
+}
+function person(g, x, y, h, col, scarf) {
+  g.save(); g.translate(x, y); g.scale(h / 40, h / 40);
+  g.fillStyle = 'rgba(80,95,110,.22)'; g.beginPath(); g.ellipse(7, 1, 15, 2.6, 0, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(-4, -30); g.quadraticCurveTo(-8, -14, -10, 0); g.quadraticCurveTo(0, 2.5, 10, 0); g.quadraticCurveTo(8, -14, 4, -30); g.fillStyle = col; g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = .8; for (const k of [-3, 1.5, 5]) { g.beginPath(); g.moveTo(k * .4, -26); g.lineTo(k, 0); g.stroke(); }
+  g.fillStyle = '#33211c'; g.beginPath(); g.arc(0, -34, 4.2, 0, 7); g.fill();
+  g.fillStyle = scarf; g.fillRect(-4.6, -31.5, 9.2, 3.2); g.restore();
+}
+
+function scene(S) {
+  const { W, H, cx, cy, R, hor } = S, wide = W > H;
+  const cv = new OffscreenCanvas(W, H), g = cv.getContext('2d');
+  const inside = (x, y) => S.door && y > cy ? Math.abs(x - cx) < R : (x - cx) ** 2 + (y - cy) ** 2 < R * R;
+  const sky = g.createLinearGradient(0, cy - R, 0, hor); sky.addColorStop(0, '#e6dacb'); sky.addColorStop(.6, '#efe6da'); sky.addColorStop(1, '#f7f1e8');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const put = (c) => g.drawImage(c, 0, 0), M = (o) => put(mountain(W, H, { clip: inside, ...o }));
+  const e = R / 600;
+  // far range, kept to the sides so the lettering has clear sky
+  M({ domes: [[cx - 395 * e, hor - 370 * e, 190 * e, 420 * e], [cx - 500 * e, hor - 270 * e, 130 * e, 300 * e]], base: hor + 10, depth: 330 * e, gap: 13, seed: 3, hi: '#ecd3b2', lo: '#f3e7d8', line: '#cf8a4c', lineA: .8, snow: 20, fade: 190 * e, warp: 7, ledge: .5, relief: 42 });
+  M({ domes: [[cx + 480 * e, hor - 400 * e, 100 * e, 420 * e]], base: hor + 10, depth: 360 * e, gap: 12, seed: 21, hi: '#a9bfbd', lo: '#dde3dd', line: '#6f8f92', snow: 24, fade: 170 * e, relief: 42 });
+  M({ domes: [[cx + 350 * e, hor - 310 * e, 170 * e, 360 * e]], base: hor + 10, depth: 320 * e, gap: 12, seed: 12, hi: '#96b0b0', lo: '#dbe2dc', line: '#5f8388', snow: 26, fade: 150 * e, warp: 7, relief: 46 });
+  M({ domes: [[cx - 250 * e, hor - 165 * e, 120 * e, 190 * e]], base: hor + 8, depth: 170 * e, gap: 11, seed: 31, hi: '#7f979a', lo: '#c4cfcb', line: '#56747a', snow: 20, fade: 70 * e });
+  M({ domes: [[cx + 205 * e, hor - 110 * e, 110 * e, 140 * e]], base: hor + 8, depth: 130 * e, gap: 11, seed: 44, hi: '#86a09f', lo: '#c9d4cf', line: '#5b7a7e', snow: 16, fade: 50 * e });
+  put(gate(S));
+  // snowfield
+  const sn = g.createLinearGradient(0, hor, 0, H); sn.addColorStop(0, '#efeae1'); sn.addColorStop(.3, '#f8f5ef'); sn.addColorStop(1, '#eee9e2');
+  g.fillStyle = sn; g.beginPath(); g.moveTo(0, hor + 6); for (let x = 0; x <= W; x += 10) g.lineTo(x, hor + (noise(x * .012, 2) - .5) * 16); g.lineTo(W, H); g.lineTo(0, H); g.fill();
+  // woods either side of the chapel
+  const span = R * .98, n = wide ? 26 : 16;
+  for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, d = (.2 + .8 * rnd()) * span; if (d < 100 * e + 40) continue; fir(g, cx + s * d, hor + 4 + rnd() * 10, (52 + rnd() * 62) * (e + .1), '#3f5a4a', '#57705d'); }
+  chapel(g, cx, hor + 6, wide ? .92 : 1);
+  const tx = wide ? 118 : 116; fir(g, cx - tx, hor + 16, wide ? 128 : 135, '#254636', '#345a44', 1); fir(g, cx + tx, hor + 16, wide ? 128 : 135, '#254636', '#345a44', 1);
+  // low wall with snow on top
+  const wy = hor + 26; for (const s of [-1, 1]) { const x0 = s < 0 ? 0 : cx + 52, w = cx - 52; g.fillStyle = '#a5877b'; g.fillRect(x0, wy, w, 17); g.fillStyle = '#7d605a'; for (let x = 0; x < w; x += 13) g.fillRect(x0 + x, wy, 2, 17); g.fillStyle = '#fbf9f4'; g.beginPath(); g.moveTo(x0, wy + 3); for (let x = 0; x <= w; x += 8) g.lineTo(x0 + x, wy - 5 - noise(x * .05, 9) * 5); g.lineTo(x0 + w, wy + 3); g.fill(); }
+  // walkway
+  const y0 = hor + 10, y1 = H, a0 = 24, a1 = wide ? 400 : 420, X = (y) => a0 + (a1 - a0) * Math.pow((y - y0) / (y1 - y0), 1.12);
+  g.beginPath(); for (let y = y0; y <= y1; y += 6) g.lineTo(cx - X(y), y); for (let y = y1; y >= y0; y -= 6) g.lineTo(cx + X(y), y);
+  const pg = g.createLinearGradient(0, y0, 0, y1); pg.addColorStop(0, '#f6ead9'); pg.addColorStop(.25, '#fffdf8'); pg.addColorStop(1, '#f1ebe3'); g.fillStyle = pg; g.fill();
+  // footprints
+  g.fillStyle = 'rgba(130,140,150,.26)'; for (let i = 0; i < 34; i++) { const t = Math.pow(i / 34, 1.6), y = y0 + 95 + t * (y1 - y0 - 95), k = .25 + t * 1.5; g.beginPath(); g.ellipse(cx - 14 * k + (i % 2 ? 9 : -9) * k + Math.sin(i * .4) * 5 * k, y, 4 * k, 6.5 * k, 0, 0, 7); g.fill(); }
+  // vermilion rails: posts, red band, snow, string lights
+  for (const s of [-1, 1]) {
+    const hh = (y) => 9 + 88 * Math.pow((y - y0) / (y1 - y0), 1.1), pt = (y, k) => [cx + s * X(y), y - hh(y) * k];
+    const strip = (k0, k1, col, out = 0) => { const a = [], b = []; for (let y = y0; y <= y1 + 420; y += 6) { const p = pt(y, k0), q = pt(y, k1); a.push([p[0] + s * out * hh(y), p[1]]); b.unshift(q); } poly(g, [...a, ...b], col); };
+    strip(.08, .72, '#5b2f2b'); 
+    for (let t = 0; t < 1.2; t += .012 + t * .009) { const y = y0 + t * t * (y1 - y0), p = pt(y, .1), q = pt(y, .72); g.strokeStyle = '#a8685a'; g.lineWidth = .8 + 3.2 * t; g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); }
+    strip(.0, .13, '#b8412c'); strip(.7, 1.02, '#d2592f'); strip(.68, .74, '#8d2a1b');
+    { const a = [], b = []; for (let y = y0; y <= y1 + 420; y += 5) { const h = hh(y), p = pt(y, .97), q = pt(y, 1.14 + noise(y * .05, s + 4) * .16); a.push([p[0] - s * h * .05, p[1] + noise(y * .11, 8) * h * .14]); b.unshift([q[0] + s * h * .05, q[1]]); } poly(g, [...a, ...b], '#fcfaf5'); }
+    for (let t = .06, i = 0; t < 1.05; t += .03 + t * .012, i++) { const y = y0 + t * t * (y1 - y0), p = pt(y, .6 + .12 * Math.sin(i * 1.3)), r = .9 + 4.6 * t; g.save(); g.shadowColor = '#ffb54a'; g.shadowBlur = r * 4; g.fillStyle = i % 3 ? '#ffd98c' : '#ff7a4d'; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); g.restore(); }
+  }
+  const P = wide ? 1 : 1.15; person(g, cx + 12, hor + 98, 46 * P, '#b3211a', '#f1d9b0'); person(g, cx + 50, hor + 92, 38 * P, '#7d2320', '#e9e2d6'); person(g, cx - 34, hor + 70, 31 * P, '#2f4657', '#c8321f');
+  for (const [d, y, h, c, s] of wide ? [[-330, 105, 44, '#354b5a', '#d2592f'], [-296, 100, 40, '#8b3a2a', '#f1d9b0'], [330, 92, 40, '#5b4038', '#d2592f'], [270, 74, 33, '#3f5a4a', '#f1d9b0']] : [[-215, 100, 42, '#354b5a', '#d2592f'], [225, 92, 40, '#5b4038', '#d2592f']]) person(g, cx + d, hor + y, h, c, s);
+  // pale cliffs over the foot of the gate, then the dark rocks in front
+  const L = wide ? [0, 30, 230] : [-20, 0, 120], RR = W - L[1];
+  const far = { base: H, depth: 420, gap: 13, hi: '#9fb9ba', lo: '#d3ddd9', line: '#5f8388', warp: 8, clip: null, relief: 46 };
+  const cl = wide ? [470, 240, 520] : [860, 120, 480];
+  put(mountain(W, H, { ...far, base: hor + 60, fade: 24, domes: [[L[1] + (wide ? 70 : -10), cl[0], cl[1], cl[2]]], seed: 61, snow: 34 }));
+  put(mountain(W, H, { ...far, base: hor + 60, fade: 24, domes: [[RR - (wide ? 70 : -10), cl[0] - 30, cl[1], cl[2]]], seed: 73, snow: 34 }));
+  const rock = { base: H, depth: 420, gap: wide ? 19 : 17, hi: '#c2602f', lo: '#22384b', line: '#101c2b', lineA: .85, warp: 9, clip: null, rough: 60, relief: 78, ledge: .5, snow: 44 };
+  const rk = wide ? [760, 330, 480] : [1330, 215, 500];
+  put(mountain(W, H, { ...rock, domes: [[wide ? 20 : -20, rk[0], rk[1], rk[2]]], seed: 82 }));
+  put(mountain(W, H, { ...rock, domes: [[W - (wide ? 20 : -20), rk[0] - 25, rk[1], rk[2]]], seed: 97 }));
+  const F = wide ? [[40, 850, 215], [170, 985, 180], [285, 1130, 165], [1965, 830, 220], [1838, 965, 185], [1722, 1110, 165]] : [[20, 1440, 190], [120, 1620, 170], [985, 1420, 190], [885, 1600, 170]];
+  for (const [x, y, h] of F) fir(g, x, y + 20, h, '#1d3b31', '#2d5342');
+  // printed-paper grain and weave over everything
+  const im = g.getImageData(0, 0, W, H), d = im.data;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) { const k = (hash(x, y) - .5) * 13 + ((x % 3 === 0) + (y % 3 === 0) - .66) * -4.5; d[i] += k; d[i + 1] += k; d[i + 2] += k; }
+  g.putImageData(im, 0, 0); return cv;
+}
+
+async function merry() {
+  await document.fonts.load('300px "Bebas Neue"'); if (!document.fonts.check('300px "Bebas Neue"')) throw Error('font missing');
+  const W = 1600, H = 1010, cv = new OffscreenCanvas(W, H), g = cv.getContext('2d');
+  const lines = [['MERRY', 60, 1.0], ['CHRISTMAS', 540, 1.0]], cap = 400, segs = [];
+  g.font = '100px "Bebas Neue"'; g.textBaseline = 'alphabetic';
+  const sx = 1500 / g.measureText('CHRISTMAS').width, sy = cap / 70;
+  for (const [t, top] of lines) { const w = g.measureText(t).width * sx; const gr = g.createLinearGradient(0, 0, 0, -70); gr.addColorStop(0, '#ffc98a'); gr.addColorStop(1, '#f3a052');
+    g.save(); g.translate((W - w) / 2, top + cap); g.scale(sx, sy); g.fillStyle = gr; g.fillText(t, 0, 0); g.restore(); }
+  const a = g.getImageData(0, 0, W, H).data, on = (x, y) => a[(y * W + x) * 4 + 3] > 128;
+  for (const [, top] of lines) { let run = null; for (let x = 0; x < W; x++) { let y = top - 12; while (y < top + 46 && !on(x, y)) y++; if (y < top + 46) (run ||= []).push([x, y]); else if (run) { segs.push(run); run = null; } } if (run) segs.push(run); }
+  for (const s of segs) { if (s.length < 8) continue; const n = s.length, sd = s[0][0];
+    const up = [], dn = []; s.forEach(([x, y], i) => { const t = i / (n - 1), b = Math.pow(Math.sin(Math.PI * clamp(t, .02, .98)), .42);
+      up.push([x + (t - .5) * 12, y - (9 + 15 * noise(x * .035, 5)) * b]);
+      const drip = Math.pow(noise(x * .085, sd), 3) * 62; dn.unshift([x + (t - .5) * 12, y + 5 + (8 + drip) * b]); });
+    g.save(); g.translate(0, 5); poly(g, [...up, ...dn], '#9fcfd2'); g.restore(); poly(g, [...up, ...dn], '#fdfcf8'); }
+  return cv;
+}
+(async () => { try {
+  const cv = art === 'merry' ? await merry() : scene(SCENES[art]);
+  const b = await cv.convertToBlob({ type: 'image/webp', quality: art === 'merry' ? .86 : .74 });
+  await fetch('/done?art=' + art, { method: 'POST', body: b });
+} catch (e) { await fetch('/error?art=' + art, { method: 'POST', body: String(e.stack || e) }); } })();
+</script>
