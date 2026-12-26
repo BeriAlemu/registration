@@ -12,10 +12,6 @@ export default function Teams({ onJoin, flashId }) {
           <h2 id="teams-title" className="section-title">
             Choose where you’ll serve
           </h2>
-          <blockquote className="verse">
-            “Just as a body, though one, has many parts, but all its many parts form one body, so it is with Christ.”
-            <cite>1 Corinthians 12:12</cite>
-          </blockquote>
         </header>
         <div className="teams__grid">
           {TEAMS.map((team, i) => (

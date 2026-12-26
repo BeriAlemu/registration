@@ -249,8 +249,6 @@ h1, h2, h3, p { margin: 0; }
    ========================================================= */
 .teams { position: relative; padding: clamp(7rem, 12vw, 10rem) 0 clamp(5rem, 9vw, 7.5rem); background: radial-gradient(ellipse 70% 50% at 50% 30%, #3d6a50, transparent), var(--pine); }
 .teams .section-title { color: #fdf6ea; }
-.verse { margin: 1.2rem auto 0; max-width: 560px; font-family: var(--f-serif); font-style: italic; font-size: 1.25rem; line-height: 1.45; color: #dfe8dc; }
-.verse cite { display: block; margin-top: .5rem; font-family: var(--f-label); font-style: normal; font-size: .95rem; color: var(--gold); }
 .teams__grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.25rem; }
 .team {
   flex: 0 1 calc((100% - 3 * 1.25rem) / 4);
@@ -389,13 +387,11 @@ h1, h2, h3, p { margin: 0; }
 /* =========================================================
    CHRISTMAS BAND
    ========================================================= */
-.xmas { position: relative; color: #fdf0e2; text-align: center; padding: clamp(7rem, 11vw, 9.5rem) 0 clamp(4.5rem, 8vw, 7rem); background: radial-gradient(ellipse 55% 60% at 50% 42%, #f0592f, transparent), #a81d10; isolation: isolate; }
+.xmas { position: relative; color: #fdf0e2; text-align: center; padding: clamp(7rem, 11vw, 9.5rem) 0 clamp(6rem, 11vw, 10rem); background: radial-gradient(ellipse 55% 60% at 50% 42%, #f0592f, transparent), #a81d10; isolation: isolate; }
 .xmas::before { content: ''; position: absolute; inset: auto 0 0; height: min(420px, 60%); z-index: -1; background: url('/assets/pines.svg') repeat-x center bottom / auto 100%; -webkit-mask: linear-gradient(#000 45%, transparent); mask: linear-gradient(#000 45%, transparent); opacity: .8; }
 .xmas__inner { display: grid; justify-items: center; }
 .xmas__title { width: min(760px, 100%); }
 .xmas__title img { height: auto; }
-.xmas__verse { margin: clamp(2rem, 4vw, 3rem) 0 0; max-width: 34em; font-family: var(--f-serif); font-weight: 500; font-size: clamp(1.3rem, 2.2vw, 1.7rem); line-height: 1.4; text-wrap: balance; text-shadow: 0 1px 10px rgba(110, 15, 5, .7); }
-.xmas__verse cite { display: block; margin-top: .9rem; font-family: var(--f-label); font-style: normal; font-size: 1rem; color: #ffdcae; }
 
 /* =========================================================
    FOOTER

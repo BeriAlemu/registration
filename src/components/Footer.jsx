@@ -30,7 +30,6 @@ export default function Footer() {
         </nav>
       </div>
       <div className="container footer__bottom">
-        <span>#5KECSF · #Hope_Of_The_Kingdom</span>
         <span>© {new Date().getFullYear()} 5 Kilo Evangelical Christian Students Fellowship</span>
       </div>
     </footer>

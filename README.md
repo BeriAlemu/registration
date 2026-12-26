@@ -130,7 +130,7 @@ There is also a hidden honeypot field against spam bots and a light per-IP rate 
 
 - Team names, descriptions and icons: [src/data/teams.jsx](src/data/teams.jsx). If you add or rename a team, update [lib/teams.js](lib/teams.js) too (the server's list).
 - Hanging team baubles in the hero (positions, colours): [src/components/HangingOrnaments.jsx](src/components/HangingOrnaments.jsx).
-- Christmas look: the snow is [src/components/Snowfall.jsx](src/components/Snowfall.jsx) and the verse band is [src/components/ChristmasBand.jsx](src/components/ChristmasBand.jsx). After the season, remove `<Snowfall />` and `<ChristmasBand />` from [src/App.jsx](src/App.jsx) and change the "Merry Christmas" texts in Hero.jsx.
+- Christmas look: the snow is [src/components/Snowfall.jsx](src/components/Snowfall.jsx) and the "Merry Christmas" band is [src/components/ChristmasBand.jsx](src/components/ChristmasBand.jsx). After the season, remove `<Snowfall />` and `<ChristmasBand />` from [src/App.jsx](src/App.jsx) and change the "Merry Christmas" texts in Hero.jsx.
 - Artwork: the gate, mountains and lettering are drawn by [scripts/art/scene.html](scripts/art/scene.html). After changing it, run `node scripts/art/render.js` (needs Chrome).
 - Logo: `public/assets/logo-dark.png` / `logo-light.png` were made from the small poster logo. Replace them with a larger original when you have one.
 
