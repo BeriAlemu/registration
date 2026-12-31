@@ -1,9 +1,9 @@
 import { useReveal } from '../hooks';
 
 const STEPS = [
-  { n: '01', title: 'Explore', text: 'Read what each of the seven teams does.' },
-  { n: '02', title: 'Choose', text: 'Pick the team that fits your gifts and heart.' },
-  { n: '03', title: 'Register', text: 'Leave your name and phone. A team leader will call you.' },
+  { n: '01', title: 'Explore', text: 'Read what each of the eight teams does.' },
+  { n: '02', title: 'Choose', text: 'Pick up to two teams that fit your gifts and heart.' },
+  { n: '03', title: 'Send your preference', text: 'Leave your name and phone. A team leader will call you.' },
 ];
 
 export default function About() {

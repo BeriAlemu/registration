@@ -7,7 +7,7 @@ export default function Footer() {
     <footer className="footer">
       <div className="container footer__cta reveal" ref={cta}>
         <h2 className="footer__title">There’s a place for you here.</h2>
-        <a className="btn btn--red" href="#register">
+        <a className="btn btn--red" href="#preference">
           Join a Team <span aria-hidden="true">→</span>
         </a>
       </div>
@@ -24,7 +24,7 @@ export default function Footer() {
           <ul>
             <li><a href="#about">About us</a></li>
             <li><a href="#teams">Our teams</a></li>
-            <li><a href="#register">Register</a></li>
+            <li><a href="#preference">Your preference</a></li>
           </ul>
           {/* Add contact links here once confirmed, e.g. <a href="https://t.me/...">Telegram</a> */}
         </nav>

@@ -6,13 +6,14 @@ import { TEAMS } from '../data/teams';
   fraction of the gate's radius. The CSS works out where the gate's edge is.
 */
 const PLACES = [
-  { x: -0.72, drop: 0.14, tone: 'navy' },
-  { x: -0.48, drop: 0.07, tone: 'gold' },
-  { x: -0.24, drop: 0.12, tone: 'red' },
-  { x: 0, drop: 0.06, tone: 'pine' },
-  { x: 0.24, drop: 0.12, tone: 'gold' },
-  { x: 0.48, drop: 0.07, tone: 'red' },
-  { x: 0.72, drop: 0.14, tone: 'navy' },
+  { x: -0.77, drop: 0.08, tone: 'navy' },
+  { x: -0.55, drop: 0.06, tone: 'gold' },
+  { x: -0.33, drop: 0.11, tone: 'red' },
+  { x: -0.11, drop: 0.05, tone: 'pine' },
+  { x: 0.11, drop: 0.11, tone: 'gold' },
+  { x: 0.33, drop: 0.05, tone: 'navy' },
+  { x: 0.55, drop: 0.06, tone: 'red' },
+  { x: 0.77, drop: 0.08, tone: 'pine' },
 ];
 
 export default function HangingOrnaments({ onPickTeam }) {

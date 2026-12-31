@@ -5,9 +5,9 @@ import Lockup from './Lockup';
 const LINKS = [
   { id: 'about', label: 'About' },
   { id: 'teams', label: 'Teams' },
-  { id: 'register', label: 'Register' },
+  { id: 'preference', label: 'Preference' },
 ];
-const SECTION_IDS = ['about', 'teams', 'register'];
+const SECTION_IDS = ['about', 'teams', 'preference'];
 
 export default function Nav() {
   const scrolled = useScrolledPast(40);
@@ -36,7 +36,7 @@ export default function Nav() {
               </li>
             ))}
             <li>
-              <a className="btn btn--small btn--red" href="#register">
+              <a className="btn btn--small btn--red" href="#preference">
                 Join the Club
               </a>
             </li>
@@ -59,7 +59,7 @@ export default function Nav() {
             {l.label}
           </a>
         ))}
-        <a className="btn btn--red" href="#register" onClick={close}>
+        <a className="btn btn--red" href="#preference" onClick={close}>
           Join the Club
         </a>
       </div>

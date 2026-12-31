@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { TEAMS, teamById } from '../data/teams';
+import { MAX_TEAMS, TEAMS, teamById } from '../data/teams';
 import { cleanName, cleanPhone, newSubmissionId, submitRegistration, validate } from '../lib/registration';
 import { prefersReducedMotion, useReveal } from '../hooks';
 import TeamIcon from './TeamIcon';
 import Confetti from './Confetti';
 
-const EMPTY = { fullName: '', phone: '', team: '' };
-
 /**
- * `team` / `onTeamChange` are controlled from App, so "Join this team" on a card
- * can pre-select a team here.
+ * The team preference form. `teams` is controlled from App, so "Choose this team" on a
+ * card can pre-select a team here.
  */
-export default function Register({ team, onTeamChange, focusSignal }) {
+export default function Register({ teams, onToggleTeam, onClearTeams, focusSignal }) {
   const side = useReveal();
   const card = useReveal();
   const [values, setValues] = useState({ fullName: '', phone: '' });
   const [errors, setErrors] = useState({});
   const [alert, setAlert] = useState('');
   const [status, setStatus] = useState('idle'); // idle | submitting | success
-  const [done, setDone] = useState(null); // { firstName, teamName }
+  const [done, setDone] = useState(null); // { firstName, teamNames }
   const busy = useRef(false); // guards against double submits before React re-renders
   const submissionId = useRef(newSubmissionId());
   const nameRef = useRef(null);
@@ -26,10 +24,11 @@ export default function Register({ team, onTeamChange, focusSignal }) {
   const pickerRef = useRef(null);
   const successRef = useRef(null);
 
-  const form = { ...values, team };
+  const form = { ...values, teams };
+  const full = teams.length >= MAX_TEAMS;
 
   // A changed form is a new submission. A retry of an unchanged one keeps its id,
-  // so the server can tell it apart from a second registration.
+  // so the server can tell it apart from a second submission.
   const touch = () => {
     submissionId.current = newSubmissionId();
     setAlert('');
@@ -38,16 +37,16 @@ export default function Register({ team, onTeamChange, focusSignal }) {
   // When a team is picked from a card, start a fresh form and put the cursor in the name field.
   useEffect(() => {
     if (!focusSignal) return;
-    if (status === 'success') reset({ focus: false, keepTeam: true });
+    if (status === 'success') reset({ focus: false, keepTeams: true });
     const t = setTimeout(() => nameRef.current?.focus({ preventScroll: true }), prefersReducedMotion() ? 0 : 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusSignal]);
 
   useEffect(() => {
-    if (team) setErrors((e) => ({ ...e, team: undefined }));
+    if (teams.length) setErrors((e) => ({ ...e, teams: undefined }));
     touch();
-  }, [team]);
+  }, [teams]);
 
   useEffect(() => {
     if (status === 'success') successRef.current?.focus();
@@ -84,7 +83,7 @@ export default function Register({ team, onTeamChange, focusSignal }) {
     const payload = {
       fullName: cleanName(form.fullName),
       phone: cleanPhone(form.phone),
-      team: form.team,
+      teams: form.teams,
       website: e.currentTarget.elements.website.value, // honeypot
       submissionId: submissionId.current,
     };
@@ -92,18 +91,19 @@ export default function Register({ team, onTeamChange, focusSignal }) {
     busy.current = false;
 
     if (result.ok) {
-      setDone({ firstName: payload.fullName.split(' ')[0], teamName: teamById[payload.team]?.name || result.data.teamName });
+      setDone({ firstName: payload.fullName.split(' ')[0], teamNames: payload.teams.map((id) => teamById[id].name) });
+      onClearTeams();
       setStatus('success');
       return;
     }
     setStatus('idle');
-    setErrors((er) => ({ ...er, ...pick(result.errors, ['fullName', 'phone', 'team']) }));
+    setErrors((er) => ({ ...er, ...pick(result.errors, ['fullName', 'phone', 'teams']) }));
     setAlert(result.message);
   }
 
-  function reset({ focus = true, keepTeam = false } = {}) {
+  function reset({ focus = true, keepTeams = false } = {}) {
     setValues({ fullName: '', phone: '' });
-    if (!keepTeam) onTeamChange('');
+    if (!keepTeams) onClearTeams();
     setErrors({});
     setAlert('');
     setDone(null);
@@ -115,7 +115,7 @@ export default function Register({ team, onTeamChange, focusSignal }) {
   const submitting = status === 'submitting';
 
   return (
-    <section className="register" id="register" aria-labelledby="register-title">
+    <section className="register" id="preference" aria-labelledby="register-title">
       <div className="container register__grid">
         <aside className="register__side reveal" ref={side}>
           <div className="snowcap snowcap--small" aria-hidden="true" />
@@ -123,7 +123,7 @@ export default function Register({ team, onTeamChange, focusSignal }) {
           <h2 id="register-title" className="section-title section-title--light">
             Your place is waiting.
           </h2>
-          <p>Fill in three things and you’re in. A leader from your team will contact you, usually within the week.</p>
+          <p>Tell us which teams you would like to serve in. You can choose up to two. A team leader will contact you, usually within the week.</p>
           <ul className="register__next">
             <li><span aria-hidden="true">✓</span> Takes under a minute</li>
             <li><span aria-hidden="true">✓</span> A team leader calls or texts you</li>
@@ -183,22 +183,26 @@ export default function Register({ team, onTeamChange, focusSignal }) {
               </div>
 
               <fieldset className="field">
-                <legend>Choose your team</legend>
+                <legend>Your team preference</legend>
+                <p className="field__hint field__hint--top" id="teams-hint" aria-live="polite">
+                  {full ? 'Two teams chosen. Deselect one to change it.' : 'Choose up to two teams.'}
+                </p>
                 <div
                   ref={pickerRef}
-                  className={`picker${errors.team ? ' is-invalid' : ''}`}
-                  role="radiogroup"
-                  aria-describedby="team-error"
+                  className={`picker${errors.teams ? ' is-invalid' : ''}`}
+                  role="group"
+                  aria-label="Teams"
+                  aria-describedby="teams-hint teams-error"
                 >
                   {TEAMS.map((t) => (
                     <label className="option" key={t.id}>
                       <input
-                        type="radio"
-                        name="team"
+                        type="checkbox"
+                        name="teams"
                         value={t.id}
-                        checked={team === t.id}
-                        disabled={submitting && team !== t.id}
-                        onChange={() => onTeamChange(t.id)}
+                        checked={teams.includes(t.id)}
+                        disabled={submitting || (full && !teams.includes(t.id))}
+                        onChange={() => onToggleTeam(t.id)}
                       />
                       <span className="option__box">
                         <span className="option__icon"><TeamIcon team={t} size={20} /></span>
@@ -212,7 +216,7 @@ export default function Register({ team, onTeamChange, focusSignal }) {
                     </label>
                   ))}
                 </div>
-                <FieldError id="team-error" message={errors.team} />
+                <FieldError id="teams-error" message={errors.teams} />
               </fieldset>
 
               {/* honeypot: hidden from people, bots fill it */}
@@ -233,7 +237,7 @@ export default function Register({ team, onTeamChange, focusSignal }) {
                 disabled={submitting}
                 aria-busy={submitting}
               >
-                <span className="btn__label">{submitting ? 'Submitting…' : 'Submit Registration'}</span>
+                <span className="btn__label">{submitting ? 'Submitting…' : 'Submit Preference'}</span>
                 <span className="btn__spinner" aria-hidden="true" />
               </button>
             </form>
@@ -246,13 +250,13 @@ export default function Register({ team, onTeamChange, focusSignal }) {
                   <path d="M15 27l7 7 15-16" />
                 </svg>
               </div>
-              <p className="kicker">Registration received</p>
-              <h3 className="success__title">You’re in, {done.firstName}!</h3>
+              <p className="kicker">Preference received</p>
+              <h3 className="success__title">Thank you, {done.firstName}!</h3>
               <p className="success__text">
-                Welcome to the <strong>{done.teamName}</strong>. A team leader will reach out soon. Merry Christmas!
+                You chose the <strong>{done.teamNames.join(' and the ')}</strong>. A team leader will reach out soon. Merry Christmas!
               </p>
               <button className="btn btn--ghost" type="button" onClick={() => reset()}>
-                Register someone else
+                Submit for someone else
               </button>
             </div>
           )}

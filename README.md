@@ -1,15 +1,15 @@
-# 5 Kilo Fellowship: Team Registration
+# 5 Kilo Fellowship: Team Preference
 
-A one-page site where students explore the seven teams and register to join one.
-Each registration is **saved to Google Sheets first**, then a **Telegram message** is sent to you.
+A one-page site where students explore the eight teams and send their preference for one or two of them.
+Each preference is **saved to Google Sheets first**, then a **Telegram message** is sent to you.
 
 Built with **React + Vite** for the page, and a small dependency-free Node backend for the API.
 
 ```
 index.html, src/   the React app
-  src/App.jsx              page layout and shared state (selected team)
+  src/App.jsx              page layout and shared state (chosen teams)
   src/components/          Nav, Hero (HangingOrnaments), About, Teams, Register, ChristmasBand, Footer, Snowfall
-  src/data/teams.jsx       team names, descriptions, icons
+  src/data/teams.jsx       team names, descriptions, meeting times, contacts, icons
   src/lib/registration.js  client-side validation + API call
   src/styles.css           all styles
 public/assets/     logo files and the Christmas artwork
@@ -85,12 +85,12 @@ If you edit `Code.gs` later, use **Deploy → Manage deployments → Edit → Ne
 The message looks like this:
 
 ```
-NEW CLUB REGISTRATION
+NEW TEAM PREFERENCE
 
 Full Name: Hanna Tesfaye
 Phone Number: +251912345678
-Selected Team: Prayer Team
-Registration Date: Sat, 26 Dec 2026, 10:42 am (EAT)
+Preferred Team(s): Choir Team, Prayer Team
+Date: Sat, 26 Dec 2026, 10:42 am (EAT)
 ```
 
 ## 3. Environment variables
@@ -118,17 +118,18 @@ These are read only on the server. Nothing secret is ever sent to the browser.
 
 ## How a submission is handled
 
-1. The browser checks name, phone (`09…`, `07…`, `+2519…`, `+2517…`) and team, then sends them with a random submission id.
+1. The browser checks name, phone (`09…`, `07…`, `+2519…`, `+2517…`) and team (one or two), then sends them with a random submission id.
 2. The server checks everything again.
 3. The row is saved to Google Sheets. If that fails, the visitor sees an error and can retry. Nothing is reported as saved.
 4. Only after the save succeeds is the Telegram message sent. If Telegram fails, the registration is still kept and the failure is logged.
 
-Duplicates are stopped in three places: the button is locked while sending; a repeat of the same submission id (double click, network retry) is answered without a second row or message; and the same phone number for the same team is refused with a friendly message. The same person may join a second, different team.
+Duplicates are stopped in three places: the button is locked while sending; a repeat of the same submission id (double click, network retry) is answered without a second row or message; and the same phone number with the same choice of teams is refused with a friendly message. Sending a different choice adds a new row.
+Two chosen teams are saved together in the Selected Team column, e.g. `Choir Team, Prayer Team`.
 There is also a hidden honeypot field against spam bots and a light per-IP rate limit.
 
 ## Editing content
 
-- Team names, descriptions and icons: [src/data/teams.jsx](src/data/teams.jsx). If you add or rename a team, update [lib/teams.js](lib/teams.js) too (the server's list).
+- Team names, descriptions, meeting times, contacts and icons: [src/data/teams.jsx](src/data/teams.jsx). If you add or rename a team, update [lib/teams.js](lib/teams.js) too (the server's list).
 - Hanging team baubles in the hero (positions, colours): [src/components/HangingOrnaments.jsx](src/components/HangingOrnaments.jsx).
 - Christmas look: the snow is [src/components/Snowfall.jsx](src/components/Snowfall.jsx) and the "Merry Christmas" band is [src/components/ChristmasBand.jsx](src/components/ChristmasBand.jsx). After the season, remove `<Snowfall />` and `<ChristmasBand />` from [src/App.jsx](src/App.jsx) and change the "Merry Christmas" texts in Hero.jsx.
 - Artwork: the gate, mountains and lettering are drawn by [scripts/art/scene.html](scripts/art/scene.html). After changing it, run `node scripts/art/render.js` (needs Chrome).
@@ -136,5 +137,4 @@ There is also a hidden honeypot field against spam bots and a light per-IP rate 
 
 ## Still to confirm with the leaders
 
-- Team descriptions (especially DS, written here as Digital & creative support) and the Choir team text
 - Contact links for the footer (Telegram, Instagram, phone): there is a placeholder comment in `index.html`

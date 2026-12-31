@@ -24,7 +24,7 @@ export default function Hero({ onPickTeam }) {
           </h1>
           <p className="hero__lead">This season, come serve, grow and belong with us.</p>
           <div className="hero__actions">
-            <a className="btn btn--red" href="#register">
+            <a className="btn btn--red" href="#preference">
               Join the Club
             </a>
             <a className="btn btn--ghost" href="#teams">

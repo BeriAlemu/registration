@@ -9,7 +9,7 @@ export function cleanPhone(raw) {
 
 export const cleanName = (v) => String(v || '').replace(/\s+/g, ' ').trim();
 
-export function validate({ fullName, phone, team }) {
+export function validate({ fullName, phone, teams }) {
   const errors = {};
   const name = cleanName(fullName);
   if (!name) errors.fullName = 'Please enter your full name.';
@@ -20,7 +20,7 @@ export function validate({ fullName, phone, team }) {
   if (!p) errors.phone = 'Please enter your phone number.';
   else if (!PHONE_RE.test(p)) errors.phone = 'Use an Ethiopian mobile number, e.g. 0912345678 or +251912345678.';
 
-  if (!team) errors.team = 'Please choose the team you want to join.';
+  if (!teams.length) errors.teams = 'Please choose at least one team.';
   return errors;
 }
 
@@ -56,7 +56,7 @@ export async function submitRegistration(payload, { timeoutMs = 30000 } = {}) {
       status: 0,
       message:
         err.name === 'AbortError'
-          ? 'The server took too long to answer. Please try again; you will not be registered twice.'
+          ? 'The server took too long to answer. Please try again; your preference will not be saved twice.'
           : 'We could not reach the server. Check your internet connection and try again.',
       errors: {},
     };

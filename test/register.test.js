@@ -87,7 +87,7 @@ const post = async (body, headers = {}) => {
   });
   return { status: res.status, data: await res.json() };
 };
-const reg = (over = {}) => ({ fullName: 'Hanna Tesfaye', phone: '0912345678', team: 'prayer', submissionId: `sub-${Math.random().toString(36).slice(2, 12)}`, ...over });
+const reg = (over = {}) => ({ fullName: 'Hanna Tesfaye', phone: '0912345678', teams: ['prayer'], submissionId: `sub-${Math.random().toString(36).slice(2, 12)}`, ...over });
 
 // ---------- validation ----------
 test('phone validation accepts Ethiopian mobile formats and normalises them', () => {
@@ -102,16 +102,34 @@ test('phone validation accepts Ethiopian mobile formats and normalises them', ()
 });
 
 test('name and team are required and checked', () => {
-  assert.deepEqual(Object.keys(validateRegistration({}).errors).sort(), ['fullName', 'phone', 'submissionId', 'team']);
+  assert.deepEqual(Object.keys(validateRegistration({}).errors).sort(), ['fullName', 'phone', 'submissionId', 'teams']);
   assert.ok(validateRegistration(reg({ fullName: 'Al' })).errors.fullName);
   assert.ok(validateRegistration(reg({ fullName: '1234' })).errors.fullName);
-  assert.ok(validateRegistration(reg({ team: 'football' })).errors.team);
-  assert.equal(validateRegistration(reg({ team: 'choir' })).value.teamName, 'Choir Team');
+  assert.ok(validateRegistration(reg({ teams: ['football'] })).errors.teams);
+  assert.equal(validateRegistration(reg({ teams: ['choir'] })).value.teamName, 'Choir Team');
+});
+
+test('one or two different teams may be chosen, not three', () => {
+  assert.equal(validateRegistration(reg({ teams: ['prayer', 'choir'] })).value.teamName, 'Choir Team, Prayer Team');
+  assert.deepEqual(validateRegistration(reg({ teams: ['prayer', 'prayer'] })).value.teams, ['prayer']);
+  assert.ok(validateRegistration(reg({ teams: ['prayer', 'choir', 'ds'] })).errors.teams);
+  assert.ok(validateRegistration(reg({ teams: ['prayer', 'football'] })).errors.teams);
+  assert.ok(validateRegistration(reg({ teams: [] })).errors.teams);
+});
+
+test('a page loaded before two choices were allowed can still submit', () => {
+  assert.deepEqual(validateRegistration(reg({ teams: undefined, team: 'choir' })).value.teams, ['choir']);
+});
+
+test('the page and the server list the same teams', () => {
+  const page = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/data/teams.jsx'), 'utf8');
+  const listed = [...page.matchAll(/id: '([^']+)',\s+name: '([^']+)'/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(listed, Object.entries(require('../lib/teams').TEAMS));
 });
 
 test('telegram message has the requested format', () => {
   const text = formatMessage({ fullName: 'A <b>', phone: '+251912345678', teamName: 'Prayer Team', registeredAtLocal: 'Sat, 26 Dec 2026, 10:00 am (EAT)' });
-  assert.equal(text, '<b>NEW CLUB REGISTRATION</b>\n\n<b>Full Name:</b> A &lt;b&gt;\n<b>Phone Number:</b> +251912345678\n<b>Selected Team:</b> Prayer Team\n<b>Registration Date:</b> Sat, 26 Dec 2026, 10:00 am (EAT)');
+  assert.equal(text, '<b>NEW TEAM PREFERENCE</b>\n\n<b>Full Name:</b> A &lt;b&gt;\n<b>Phone Number:</b> +251912345678\n<b>Preferred Team(s):</b> Prayer Team\n<b>Date:</b> Sat, 26 Dec 2026, 10:00 am (EAT)');
 });
 
 // ---------- full flow ----------
@@ -124,15 +142,15 @@ test('valid registration is saved as a new row, then Telegram is notified', asyn
   assert.deepEqual(state.rows[0].slice(0, 3), ['Hanna Tesfaye', '+251912345678', 'Prayer Team']);
   assert.equal(state.telegram.length, 1);
   assert.equal(state.telegram[0].chat_id, '111');
-  assert.match(state.telegram[0].text, /NEW CLUB REGISTRATION[\s\S]*Full Name:<\/b> Hanna Tesfaye[\s\S]*Selected Team:<\/b> Prayer Team[\s\S]*Registration Date:<\/b> .+EAT/);
+  assert.match(state.telegram[0].text, /NEW TEAM PREFERENCE[\s\S]*Full Name:<\/b> Hanna Tesfaye[\s\S]*Preferred Team\(s\):<\/b> Prayer Team[\s\S]*Date:<\/b> .+EAT/);
 });
 
 test('rows are appended, never overwritten', async () => {
-  await post(reg({ fullName: 'Abel Girma', phone: '0911111111', team: 'choir' }));
-  await post(reg({ fullName: 'Liya Bekele', phone: '0722222222', team: 'ds' }));
-  await post(reg({ fullName: 'Liya Bekele', phone: '0722222222', team: 'action' }));
+  await post(reg({ fullName: 'Abel Girma', phone: '0911111111', teams: ['choir'] }));
+  await post(reg({ fullName: 'Liya Bekele', phone: '0722222222', teams: ['ds'] }));
+  await post(reg({ fullName: 'Liya Bekele', phone: '0722222222', teams: ['action', 'holistic'] }));
   assert.equal(state.rows.length, 3);
-  assert.deepEqual(state.rows.map((r) => r[2]), ['Choir Team', 'DS Team', 'Action Team']);
+  assert.deepEqual(state.rows.map((r) => r[2]), ['Choir Team', 'Digital Strategy Team', 'Action Team, Holistic Team']);
 });
 
 test('the same submission sent twice (double click / retry) creates one row and one message', async () => {
@@ -146,9 +164,9 @@ test('the same submission sent twice (double click / retry) creates one row and 
   assert.equal(state.telegram.length, 1);
 });
 
-test('same phone for the same team is refused with 409 and no notification', async () => {
-  await post(reg({ phone: '0933333333' }));
-  const { status, data } = await post(reg({ phone: '+251933333333', fullName: 'Someone Else' }));
+test('same phone with the same teams, in any order, is refused with 409 and no notification', async () => {
+  await post(reg({ phone: '0933333333', teams: ['prayer', 'choir'] }));
+  const { status, data } = await post(reg({ phone: '+251933333333', fullName: 'Someone Else', teams: ['choir', 'prayer'] }));
   assert.equal(status, 409);
   assert.equal(data.code, 'duplicate');
   assert.equal(state.rows.length, 1);
@@ -156,10 +174,10 @@ test('same phone for the same team is refused with 409 and no notification', asy
 });
 
 test('invalid data is rejected by the backend with field errors', async () => {
-  const { status, data } = await post(reg({ phone: '12345', team: '' }));
+  const { status, data } = await post(reg({ phone: '12345', teams: [] }));
   assert.equal(status, 400);
   assert.ok(data.errors.phone);
-  assert.ok(data.errors.team);
+  assert.ok(data.errors.teams);
   assert.equal(state.rows.length, 0);
 });
 

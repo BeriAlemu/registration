@@ -25,7 +25,7 @@ const secret = process.env.GOOGLE_SHEETS_SECRET;
     {
       fullName: 'TEST ROW (delete me)',
       phone: '+251900000000',
-      team: 'prayer',
+      teams: ['prayer'],
       teamName: 'Prayer Team',
       submissionId: 'test-' + now.getTime(),
       registeredAt: now.toISOString(),

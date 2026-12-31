@@ -2,7 +2,7 @@
   "name": "5kilo-fellowship-teams",
   "version": "1.0.0",
   "private": true,
-  "description": "5 Kilo Fellowship team registration landing page with Google Sheets storage and Telegram notifications.",
+  "description": "5 Kilo Fellowship team preference landing page with Google Sheets storage and Telegram notifications.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
